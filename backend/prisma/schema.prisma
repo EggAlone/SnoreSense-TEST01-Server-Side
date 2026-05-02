@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum RiskLevel {
+  NORMAL
+  WARNING
+  HIGH_RISK
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           Int            @id @default(autoincrement())
+  email        String         @unique
+  name         String
+  passwordHash String
+  deviceId     String?        @unique  // ESP32 hardware identifier
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  snoreLogs     SnoreLog[]
+  sleepSessions SleepSession[]
+  authTokens    AuthToken[]
+}
+
+// One SleepSession = one night of monitored sleep (e.g. 22:00 → 06:00)
+model SleepSession {
+  id            Int        @id @default(autoincrement())
+  userId        Int
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  startTime     DateTime
+  endTime       DateTime?
+  totalMinutes  Int?
+  totalSnoreMin Int        @default(0)
+  overallRisk   RiskLevel  @default(NORMAL)
+  notes         String?
+
+  snoreLogs SnoreLog[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([userId, startTime])
+}
+
+// One SnoreLog = one snore episode detected by the ESP32 + AI
+// The ESP32 sends a short .wav clip → server runs AI → creates this record
+model SnoreLog {
+  id              Int           @id @default(autoincrement())
+  userId          Int
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId       Int?
+  session         SleepSession? @relation(fields: [sessionId], references: [id])
+
+  recordedAt      DateTime
+  durationSeconds Int
+  riskLevel       RiskLevel
+  confidenceScore Float?
+  aiAnalysis      String?
+  audioFileUrl    String?       // stored .wav path (local or S3)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, recordedAt])
+  @@index([sessionId])
+}
+
+model AuthToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([token])
+}
