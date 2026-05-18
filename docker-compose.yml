@@ -1,0 +1,87 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  SnoreSense — Local Infrastructure
+#  ─────────────────────────────────────────────────────────────────────
+#  รวม 3 service ที่ backend ต้องการ:
+#    1) postgres   — PostgreSQL 16 (ฐานข้อมูลหลัก)
+#    2) mosquitto  — Eclipse Mosquitto 2 (MQTT broker)
+#    3) nginx      — Nginx 1.27 (TLS termination + WSS reverse proxy ไป mosquitto)
+#
+#  คำสั่งใช้งาน:
+#    docker compose up -d         # เปิดทุก service พื้นหลัง
+#    docker compose ps            # ดูสถานะ
+#    docker compose logs -f mosquitto   # ดู log MQTT แบบ stream
+#    docker compose down          # ปิด (volume ไม่ถูกลบ)
+#    docker compose down -v       # ปิด + ลบ volume (เริ่มใหม่หมด)
+#
+#  เครื่องที่รันคำสั่งนี้ต้อง:
+#    - มี Docker Engine + Compose v2
+#    - มี cpe.local ผูกกับ 127.0.0.1 ในไฟล์ hosts
+#    - มี cert/key อยู่ใน docker/nginx/certs/  (สร้างด้วย tools/generate-certs.*)
+# ═══════════════════════════════════════════════════════════════════════
+
+services:
+  # ─── PostgreSQL ──────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: snoresense-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: snoresense_db
+    ports:
+      # expose ออก host ให้ backend ที่รันแบบ native (npm run dev) เชื่อมได้
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d snoresense_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ─── MQTT Broker (Mosquitto) ─────────────────────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: snoresense-mosquitto
+    restart: unless-stopped
+    ports:
+      # 1883 = plain TCP MQTT (สำหรับ MQTTX desktop ต่อตรง)
+      - "1883:1883"
+      # 9001 ไม่ expose ออก host — ให้เข้าจาก Nginx เท่านั้น
+      # (ภายใน docker network ใช้ชื่อ service "mosquitto" + port 9001)
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/#", "-C", "1", "-W", "3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Nginx (TLS termination + WSS reverse proxy) ────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: snoresense-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"       # redirect → 443
+      - "443:443"     # WSS endpoint สำหรับ ESP32 / MQTTX
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      mosquitto:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --no-check-certificate https://localhost/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# ─── Volumes (persistent state) ───────────────────────────────────────
+volumes:
+  postgres_data:
+  mosquitto_data:
+  mosquitto_log:

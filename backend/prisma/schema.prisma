@@ -22,7 +22,9 @@ model User {
   email        String         @unique
   name         String
   passwordHash String
-  deviceId     String?        @unique  // ESP32 hardware identifier
+  age          Int?           // patient age in years
+  weight       Float?         // patient weight in kg
+  espDeviceId  String?        @unique  // ESP32 MAC Address or pairing code
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
@@ -66,6 +68,7 @@ model SnoreLog {
   confidenceScore Float?
   aiAnalysis      String?
   audioFileUrl    String?       // stored .wav path (local or S3)
+  volumeLevel     Float?        // Represents the decibel or amplitude level recorded by the ESP32
 
   createdAt DateTime @default(now())
 
@@ -83,4 +86,28 @@ model AuthToken {
   createdAt DateTime @default(now())
 
   @@index([token])
+}
+
+// ─── Auto-Discovery / Pending Devices ─────────────────────────────────────────
+// อุปกรณ์ ESP32 ประกาศตัวเองผ่าน MQTT topic 'snoresense/discovery'
+// เมื่อ MAC ยังไม่ถูกผูกกับ User คนใด → บันทึกใน PendingDevice ที่นี่
+// ผู้ใช้เข้าหน้า "อุปกรณ์ที่พบ" แล้วกด Claim → ย้าย MAC ไป User.espDeviceId
+// แล้วลบ row นี้ออก
+model PendingDevice {
+  id          Int      @id @default(autoincrement())
+  mac         String   @unique               // normalized "AA:BB:CC:DD:EE:FF"
+  ipAp        String?                        // IP ของ ESP32 ใน Soft AP (เช่น 192.168.4.1)
+  ipSta       String?                        // IP ของ ESP32 ใน Wi-Fi STA (ถ้าต่อ)
+  apSsid      String?                        // ชื่อ AP ที่ ESP32 ปล่อย
+  firmware    String?                        // เวอร์ชัน firmware เช่น "v4.0"
+  sampleRate  Int?                           // เช่น 16000
+  bitDepth    Int?                           // เช่น 16
+  chunkMs     Int?                           // ความยาว chunk audio เป็นมิลลิวินาที
+  online      Boolean  @default(true)        // อัปเดตตาม LWT (snoresense/status)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([online])
+  @@index([lastSeenAt])
 }

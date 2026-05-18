@@ -3,7 +3,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell,
 } from 'recharts';
-import { Wifi, WifiOff, Zap, FlaskConical } from 'lucide-react';
+import { Wifi, WifiOff, Zap } from 'lucide-react';
 import { useSocket } from '../context/SocketContext';
 import RiskBadge from './RiskBadge';
 
@@ -11,13 +11,6 @@ import RiskBadge from './RiskBadge';
 const RISK_COLORS    = { NORMAL: '#10b981', WARNING: '#f59e0b', HIGH_RISK: '#ef4444' };
 const RISK_LABELS_TH = { NORMAL: 'ปกติ',   WARNING: 'เตือน',  HIGH_RISK: 'เสี่ยงสูง' };
 const MAX_EVENTS     = 15; // rolling window size
-
-// Sample AI analysis for simulated test events
-const DEMO_ANALYSIS = {
-  NORMAL:    'พบการกรนน้อยมาก รูปแบบการหายใจอยู่ในเกณฑ์ปกติ',
-  WARNING:   'ตรวจพบการกรนระดับปานกลาง ความถี่สูงขึ้นในช่วงหลับลึก',
-  HIGH_RISK: 'การกรนรุนแรง ตรวจพบการหยุดหายใจสั้นๆ ควรปรึกษาแพทย์',
-};
 
 // ── Tooltip ───────────────────────────────────────────────────────────────────
 const CustomTooltip = ({ active, payload }) => {
@@ -115,21 +108,6 @@ export default function RealtimeEventChart() {
     appendEvent(lastEvent);
   }, [lastEvent, appendEvent]);
 
-  // ── Demo / test button — injects a random event without a real device ───────
-  const simulateEvent = () => {
-    const risks       = ['NORMAL', 'WARNING', 'HIGH_RISK'];
-    const riskLevel   = risks[Math.floor(Math.random() * risks.length)];
-    const duration    = Math.floor(Math.random() * 90) + 15;
-    appendEvent({
-      id:              Date.now(),
-      recordedAt:      new Date().toISOString(),
-      durationSeconds: duration,
-      riskLevel,
-      confidenceScore: 0.85 + Math.random() * 0.14,
-      aiAnalysis:      DEMO_ANALYSIS[riskLevel],
-    });
-  };
-
   return (
     <div className="card flex flex-col gap-5">
       {/* ── Header ─────────────────────────────────────────────────────────── */}
@@ -145,19 +123,7 @@ export default function RealtimeEventChart() {
             อัปเดตทันทีเมื่อ AI วิเคราะห์ไฟล์เสียงจาก ESP32 เสร็จสิ้น
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <LiveIndicator isConnected={isConnected} />
-          {/* Demo button — useful during NSC presentation */}
-          <button
-            onClick={simulateEvent}
-            title="จำลองเหตุการณ์ (สำหรับสาธิต)"
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-slate-200
-                       text-slate-500 hover:border-sky-400 hover:text-sky-600 transition-colors"
-          >
-            <FlaskConical className="w-3.5 h-3.5" />
-            จำลอง
-          </button>
-        </div>
+        <LiveIndicator isConnected={isConnected} />
       </div>
 
       {/* ── Latest event banner ─────────────────────────────────────────────── */}

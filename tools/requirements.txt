@@ -1,0 +1,2 @@
+# เครื่องมือฝั่ง PC ของ SnoreSense
+pyserial>=3.5

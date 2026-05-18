@@ -1,0 +1,3 @@
+# โฟลเดอร์นี้ใช้เก็บใบรับรอง self-signed สำหรับ cpe.local
+# ไฟล์ cpe.local.crt / cpe.local.key ถูก gitignore ไว้
+# สร้างด้วย: tools/generate-certs.ps1  หรือ  tools/generate-certs.sh

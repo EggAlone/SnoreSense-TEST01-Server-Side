@@ -40,3 +40,22 @@ yarn-error.log*
 
 # ── Vite cache ────────────────────────────────────────────────────────────────
 .vite/
+
+# ── ใบรับรอง self-signed (สร้างใหม่ด้วย tools/generate-certs.*) ───────────────
+docker/nginx/certs/*.crt
+docker/nginx/certs/*.key
+docker/nginx/certs/openssl.cnf
+
+# ── ข้อมูลภายในของ Docker volume (ถ้ามี bind mount ในอนาคต) ─────────────────
+docker/mosquitto/data/
+docker/mosquitto/log/
+
+# ── Runtime audio files (subscriber/upload เขียนลงตอน runtime) ────────────────
+backend/storage/
+backend/uploads/
+
+# ── Claude Code workspace settings (เฉพาะเครื่อง — ไม่ commit) ───────────────
+.claude/
+
+# ── Next.js cache (เผื่ออนาคตเปลี่ยน framework) ──────────────────────────────
+.next/
